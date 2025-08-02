@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Stock Validation Test</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css">
+    <style>
+        .product-card {
+            border: 1px solid #ddd;
+            padding: 20px;
+            margin: 10px;
+            border-radius: 8px;
+            display: inline-block;
+            width: 250px;
+        }
+        .out-of-stock {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .btn-primary {
+            background-color: #007bff;
+            color: white;
+        }
+        .btn:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        .stock-info {
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        .out-of-stock-text {
+            color: #ff6b6b;
+        }
+        .low-stock-text {
+            color: #ffa500;
+        }
+    </style>
+</head>
+<body>
+    <h1>Stock Validation Test</h1>
+    
+    <div class="product-card">
+        <h3>Product 1 - In Stock</h3>
+        <div class="stock-info">Stock: <span class="stock-quantity" data-product-id="1">10</span></div>
+        <button data-price="25.00" data-id="1" data-key="0" data-size="Regular" data-name="Product 1" data-stock="10" 
+                type="button" class="btn btn-primary AddToCart">
+            Add to Cart - $25.00
+        </button>
+    </div>
+
+    <div class="product-card">
+        <h3>Product 2 - Low Stock</h3>
+        <div class="stock-info">
+            Stock: <span class="stock-quantity" data-product-id="2">3</span>
+            <span class="low-stock-text"> - LOW STOCK</span>
+        </div>
+        <button data-price="15.00" data-id="2" data-key="0" data-size="Regular" data-name="Product 2" data-stock="3" 
+                type="button" class="btn btn-primary AddToCart">
+            Add to Cart - $15.00
+        </button>
+    </div>
+
+    <div class="product-card">
+        <h3>Product 3 - Out of Stock</h3>
+        <div class="stock-info">
+            Stock: <span class="stock-quantity" data-product-id="3">0</span>
+            <span class="out-of-stock-text"> - OUT OF STOCK</span>
+        </div>
+        <button data-price="30.00" data-id="3" data-key="0" data-size="Regular" data-name="Product 3" data-stock="0" 
+                type="button" class="btn btn-primary AddToCart out-of-stock" disabled 
+                style="opacity: 0.5; cursor: not-allowed;">
+            Add to Cart - $30.00
+        </button>
+    </div>
+
+    <div style="margin-top: 30px;">
+        <h3>Cart Items:</h3>
+        <div id="cart-display"></div>
+        <button id="clear-cart" class="btn btn-primary">Clear Cart</button>
+    </div>
+
+    <script>
+        var cart = [];
+
+        $(document).ready(function() {
+            updateCartDisplay();
+        });
+
+        $("body").on("click", ".AddToCart", function () {
+            // Check if button is disabled (out of stock)
+            if ($(this).hasClass('out-of-stock') || $(this).prop('disabled')) {
+                toastr.error('This product is out of stock!');
+                return false;
+            }
+
+            var availableStock = parseInt($(this).attr("data-stock")) || 0;
+            var productId = $(this).attr("data-id");
+            
+            // Additional check: Ensure stock is greater than 0
+            if (availableStock <= 0) {
+                toastr.error('This product is out of stock! Available stock: ' + availableStock);
+                return false;
+            }
+            
+            // Calculate current quantity in cart for this product
+            var currentCartQty = 0;
+            cart.forEach(function(cartItem) {
+                if (cartItem.product_id == productId) {
+                    currentCartQty += cartItem.quantity;
+                }
+            });
+
+            // Check if adding this item would exceed available stock
+            if (currentCartQty + 1 > availableStock) {
+                toastr.error('Cannot add more items. Available stock: ' + availableStock + ', Already in cart: ' + currentCartQty);
+                return false;
+            }
+
+            var item = {
+                id: $(this).attr("data-id") + $(this).attr("data-key"),
+                product_id: $(this).attr("data-id"),
+                price: parseFloat($(this).attr("data-price")),
+                size: $(this).attr("data-size"),
+                name: $(this).attr("data-name"),
+                quantity: 1
+            };
+
+            // Check if item already exists in cart
+            var existingItemIndex = cart.findIndex(function(cartItem) {
+                return cartItem.id === item.id;
+            });
+
+            if (existingItemIndex !== -1) {
+                cart[existingItemIndex].quantity += 1;
+            } else {
+                cart.push(item);
+            }
+
+            toastr.success('Successfully Added to Cart');
+            updateCartDisplay();
+        });
+
+        $("#clear-cart").on("click", function() {
+            cart = [];
+            updateCartDisplay();
+            toastr.info('Cart cleared');
+        });
+
+        function updateCartDisplay() {
+            var cartHtml = '';
+            var total = 0;
+            
+            if (cart.length === 0) {
+                cartHtml = '<p>Cart is empty</p>';
+            } else {
+                cart.forEach(function(item) {
+                    var itemTotal = item.price * item.quantity;
+                    total += itemTotal;
+                    cartHtml += '<div style="border: 1px solid #ddd; padding: 10px; margin: 5px;">';
+                    cartHtml += '<strong>' + item.name + '</strong><br>';
+                    cartHtml += 'Quantity: ' + item.quantity + '<br>';
+                    cartHtml += 'Price: $' + item.price.toFixed(2) + '<br>';
+                    cartHtml += 'Total: $' + itemTotal.toFixed(2);
+                    cartHtml += '</div>';
+                });
+                cartHtml += '<div style="margin-top: 10px; font-weight: bold;">Total: $' + total.toFixed(2) + '</div>';
+            }
+            
+            $('#cart-display').html(cartHtml);
+        }
+    </script>
+</body>
+</html>
